@@ -13,6 +13,7 @@ import {
   OverviewView,
 } from './components/SecondaryViews.tsx';
 import { missionApi, setAuthToken, setUnauthorizedHandler } from './services/api.ts';
+import { DEMO_TOKEN, demoUser, getDemoData } from './demo/demoData.ts';
 import { createMissionSocket } from './services/socket.ts';
 import {
   computeMissionPathStats,
@@ -49,6 +50,7 @@ export default function App() {
   const [is3D, setIs3D] = useState(true);
   const [recenterSignal, setRecenterSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
 
   // Interactive Draw Path Planning state
   const [drawMode, setDrawMode] = useState<DrawMode>('off');
@@ -108,7 +110,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token || !user || demoMode) return;
 
     loadWorkspaceData().catch((err) => {
       console.error('Failed to load workspace data:', err);
@@ -149,7 +151,7 @@ export default function App() {
       socket.disconnect();
       setSocketConnected(false);
     };
-  }, [token, user, loadWorkspaceData, showToast]);
+  }, [token, user, demoMode, loadWorkspaceData, showToast]);
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0] ?? null;
   const selectedMission =
@@ -161,6 +163,7 @@ export default function App() {
     if (matchingMission) {
       setSelectedMissionId(matchingMission.id);
     }
+    if (demoMode) return;
     try {
       const telRes = await missionApi.getVehicleTelemetry(vehicleId, 80);
       setTelemetryHistory(telRes.points);
@@ -171,6 +174,11 @@ export default function App() {
 
   const handleUpdateMission = async (patch: Partial<Mission>) => {
     if (!selectedMission) return;
+    if (demoMode) {
+      setMissions((prev) => prev.map((m) => (m.id === selectedMission.id ? { ...m, ...patch } : m)));
+      showToast('Demo mode — changes kept locally, sample data only');
+      return;
+    }
     try {
       const res = await missionApi.updateMission(selectedMission.id, patch);
       setMissions((prev) => prev.map((m) => (m.id === res.mission.id ? res.mission : m)));
@@ -184,6 +192,12 @@ export default function App() {
     command: 'play' | 'pause' | 'step' | 'reset' | 'toggle_lock' | 'flag'
   ) => {
     if (!selectedMission) return;
+    if (demoMode) {
+      const status = command === 'play' ? 'Active' : command === 'pause' || command === 'reset' ? 'Paused' : selectedMission.status;
+      setMissions((prev) => prev.map((m) => (m.id === selectedMission.id ? { ...m, status: status as Mission['status'] } : m)));
+      showToast('Demo mode — command simulated locally');
+      return;
+    }
     try {
       const res = await missionApi.sendCommand(selectedMission.id, command);
       setMissions((prev) => prev.map((m) => (m.id === res.mission.id ? res.mission : m)));
@@ -380,18 +394,29 @@ export default function App() {
   };
 
   const handleCreateApiKey = async (name: string, vehicleCode?: string) => {
+    if (demoMode) {
+      const key = { id: Date.now(), name, keyPrefix: 'demo_', vehicleCode: vehicleCode ?? null, isActive: true, lastUsedAt: null, createdAt: new Date().toISOString() };
+      setApiKeys((prev) => [key, ...prev]);
+      return 'demo-key-not-a-real-credential';
+    }
     const res = await missionApi.createApiKey({ name, vehicleCode });
     setApiKeys((prev) => [res.key, ...prev]);
     return res.rawKey;
   };
 
   const handleRevokeApiKey = async (id: number) => {
+    if (demoMode) {
+      setApiKeys((prev) => prev.map((k) => (k.id === id ? { ...k, isActive: false } : k)));
+      showToast('Demo mode — key revoked locally');
+      return;
+    }
     await missionApi.revokeApiKey(id);
     setApiKeys((prev) => prev.map((k) => (k.id === id ? { ...k, isActive: false } : k)));
     showToast('Ingest API key revoked');
   };
 
   const handleLogout = () => {
+    setDemoMode(false);
     setAuthToken(null);
     setToken(null);
     setUser(null);
@@ -401,8 +426,22 @@ export default function App() {
     return (
       <AuthScreen
         onAuthenticated={(u, t) => {
+          setDemoMode(false);
           setUser(u);
           setToken(t);
+        }}
+        onDemoLogin={() => {
+          const demo = getDemoData();
+          setDemoMode(true);
+          setUser(demoUser);
+          setToken(DEMO_TOKEN);
+          setVehicles(demo.vehicles);
+          setMissions(demo.missions);
+          setTelemetryHistory(demo.telemetryHistory);
+          setLogs(demo.logs);
+          setApiKeys([]);
+          setSelectedVehicleId(demo.vehicles[0]?.id ?? null);
+          setSelectedMissionId(demo.missions[0]?.id ?? null);
         }}
       />
     );
@@ -421,6 +460,11 @@ export default function App() {
         onLogout={handleLogout}
         socketConnected={socketConnected}
       />
+      {demoMode && (
+        <div className="shrink-0 bg-[#2A2118] border-b border-[#ECA87E]/40 text-[#F3F4F6] text-xs text-center py-1.5 px-4">
+          Demo mode — sample data, backend not connected
+        </div>
+      )}
 
       {activeTab === 'routes' && selectedMission && (
         <div className="flex-1 flex flex-col min-h-0">

@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Lock, Mail, User, ArrowRight, FileCode2, ShieldCheck } from 'lucide-react';
 import { authApi, setAuthToken } from '../services/api.ts';
 import type { UserProfile } from '../types/mission.ts';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../demo/demoData.ts';
 
 interface AuthScreenProps {
   onAuthenticated: (user: UserProfile, token: string) => void;
+  onDemoLogin: () => void;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated, onDemoLogin }) => {
   const [mode, setMode] = useState<'login' | 'register'>('register');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,6 +19,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Frontend-only visitor demo account (invented credentials, no backend).
+    if (email.trim().toLowerCase() === DEMO_EMAIL && password === DEMO_PASSWORD) {
+      onDemoLogin();
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -183,6 +190,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </form>
+
+          <div className="mt-5 p-3.5 rounded-lg bg-[#141518] border border-[#2A2C32] text-xs space-y-2">
+            <div className="font-semibold text-white">Demo account</div>
+            <p className="text-[#9CA3AF] leading-relaxed">
+              Demo account: <span className="font-mono text-white">{DEMO_EMAIL}</span> /{' '}
+              <span className="font-mono text-white">{DEMO_PASSWORD}</span>
+              <br />
+              Explore the mission console with sample data — no backend required.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setEmail(DEMO_EMAIL);
+                setPassword(DEMO_PASSWORD);
+                onDemoLogin();
+              }}
+              className="w-full h-9 rounded-lg bg-[#32353C] hover:bg-[#3B3F48] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Use demo account
+            </button>
+          </div>
 
           <div className="mt-5 pt-4 border-t border-[#2A2C32] flex items-start gap-2.5 text-[11px] text-[#8E9299]">
             <ShieldCheck className="w-4 h-4 text-[#9CB5E6] shrink-0 mt-0.5" />

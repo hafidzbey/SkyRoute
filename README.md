@@ -4,6 +4,8 @@
 
 **Production-grade UAV Ground Control Station (GCS) with 3D Satellite Mapping, Interactive Flight Path Planning, Real-Time Socket.IO Telemetry, and External Ingest API.**
 
+**Live Demo:** https://skyroute-eight-nu.vercel.app (frontend demo with sample data; demo account on login page where shown)
+
 <p>
   <img src="https://img.shields.io/badge/React-19.0-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5.x%20%2F%207.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
